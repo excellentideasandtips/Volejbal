@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#075985">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>VOLEJBAL – Štatistiky hráčov</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#16263d;color:#f7fafc;font:14px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#075985;padding:11px 13px;font-size:19px;font-weight:800}
+header small{display:block;font-size:12px;font-weight:400}
+main{max-width:760px;margin:auto;padding:8px 8px 50px}
+.card{background:#24364f;border-radius:11px;padding:10px;margin-bottom:8px}
+h2{font-size:16px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+button,input,select{font:inherit}
+button{border:0;border-radius:8px;min-height:45px;padding:7px 4px;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid orange;outline-offset:1px}
+input,select{padding:8px;background:#101e30;color:#fff;border:1px solid #a0aec0;border-radius:8px;max-width:100%}
+input[type=text]{width:100%}
+input[type=checkbox]{width:22px;height:22px}
+.green{background:#dcfce7;color:#075c32}
+.red{background:#fee2e2;color:#991b1b}
+.blue{background:#dbeafe;color:#173b79}
+.orange{background:#ffedd5;color:#9a3412}
+.active{background:#0284c7!important;color:#fff!important;outline:2px solid #7dd3fc}
+.hide{display:none!important}
+.sticky{position:sticky;top:0;z-index:2}
+.score{display:flex;justify-content:space-around;align-items:center;text-align:center}
+.score strong{font-size:29px}
+.score span{display:block;font-size:12px;font-weight:700}
+.muted{font-size:12px;color:#cbd5e1}
+.notice{font-size:12px;color:#7dd3fc;min-height:16px;margin:6px 0}
+.row{display:grid;grid-template-columns:26px 1fr 46px;gap:7px;align-items:center;margin:6px 0}
+.rowhead{font-size:11px;color:#cbd5e1}
+.actions button{min-height:52px}
+.actions.three button{font-size:12px;padding:5px 2px}
+.gap{margin-top:7px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{padding:7px 6px;border-bottom:1px solid #65748a;text-align:left;white-space:nowrap}
+th{background:#2f4664}
+tr.total td{font-weight:700;background:#2a3f5c}
+details{border-bottom:1px solid #65748a;padding:7px 2px}
+summary{cursor:pointer;font-weight:600}
+details button{min-height:34px;padding:4px 10px}
+label{display:block;margin-bottom:8px}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:380px){.actions.three button{font-size:11px}}
+@media(prefers-color-scheme:light){
+ body{background:#eef3f8;color:#13273b}.card{background:#fff;box-shadow:0 1px 5px #12233322}
+ .muted,.rowhead{color:#526476}.notice{color:#0369a1}
+ input,select{background:#fff;color:#13273b}th{background:#e6eef6}tr.total td{background:#eef4fa}
+ td,th,details{border-color:#d3dde7}
+}
+</style>
+</head>
+<body>
+<header>🏐 VOLEJBAL<small>Štatistiky hráčov</small></header>
+<main>
+
+<section id="setup" class="card">
+ <h2>Nastavenie zápasu</h2>
+ <div class="grid">
+  <label>Náš tím<input id="team1" type="text" maxlength="60" value="Team 1"></label>
+  <label>Súper<input id="team2" type="text" maxlength="60" value="Team 2"></label>
+ </div>
+ <label>Formát hry
+  <select id="format">
+   <option value="3">Volejbal trojíc (3 na ihrisku)</option>
+   <option value="4">Volejbal štvoríc (4 na ihrisku)</option>
+   <option value="6" selected>Volejbal šestiek (6 na ihrisku)</option>
+  </select>
+ </label>
+ <div class="inline"><label style="margin:0">Počet hráčov na zápas <input id="count" type="number" min="3" max="12" value="6" style="width:70px"></label><button type="button" class="blue" id="make" style="padding:7px 14px">Pripraviť</button></div>
+ <p class="muted" id="setupHint"></p>
+ <div class="row rowhead"><span>#</span><span>Meno hráča</span><span>Ihrisko</span></div>
+ <div id="inputs"></div>
+ <div class="grid gap">
+  <label>Režim
+   <select id="mode"><option value="simple">Jednoduchý</option><option value="advanced">Pokročilý</option></select>
+  </label>
+  <label>Prvé podanie
+   <select id="firstServe"><option value="0">Náš tím</option><option value="1">Súper</option></select>
+  </label>
+ </div>
+ <button type="button" class="blue" id="start" style="width:100%">Začať zápas</button>
+ <p class="notice" id="setupMsg" role="alert"></p>
+</section>
+
+<section id="game" class="hide">
+ <div class="card sticky">
+  <div class="score"><div><span id="name1"></span><strong id="score1">0</strong></div><b>:</b><div><span id="name2"></span><strong id="score2">0</strong></div></div>
+  <div class="muted" id="status" style="text-align:center"></div>
+ </div>
+
+ <div class="card">
+  <h2>Hráči na ihrisku</h2>
+  <div id="court" class="grid three"></div>
+  <p class="notice" id="serverInfo"></p>
+  <h2>Akcie hráča</h2>
+  <div id="actions" class="grid actions"></div>
+  <p class="notice" id="notice" aria-live="polite"></p>
+  <div class="grid"><button type="button" class="blue" id="undo">↶ Späť</button><button type="button" class="blue" id="skip">? Nestihol som akcie</button></div>
+  <div class="grid gap"><button type="button" class="blue" id="subToggle">⇄ Striedanie</button><button type="button" class="blue" id="serverFix">Upraviť podávajúceho</button></div>
+  <div id="subPanel" class="hide">
+   <p class="muted">1. Vyber hráča, ktorý odchádza:</p><div id="subOut" class="grid three"></div>
+   <p class="muted">2. Vyber hráča, ktorý prichádza:</p><div id="subIn" class="grid three"></div>
+  </div>
+  <div id="serverPanel" class="hide">
+   <p class="muted">Kto teraz podáva?</p><div id="serverButtons" class="grid three"></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Ukončiť výmenu</h2>
+  <div class="grid"><button type="button" class="green" id="win">✓ Bod Team 1</button><button type="button" class="red" id="lose">✕ Bod Team 2</button></div>
+  <div class="grid gap"><button type="button" class="blue" id="nextSet">Ďalší set</button><button type="button" class="blue" id="finish">Ukončiť zápas</button></div>
+ </div>
+
+ <div class="card"><h2>História výmen</h2><div id="history"></div></div>
+
+ <div class="card">
+  <h2>Štatistiky hráčov</h2>
+  <select id="scope" aria-label="Rozsah štatistík"><option value="all">Celý zápas</option></select>
+  <p class="muted" id="sets"></p>
+  <div id="stats" class="scroll"></div>
+  <p class="muted" id="legend"></p>
+ </div>
+
+ <div class="card">
+  <h2>Export a zápas</h2>
+  <div class="grid"><button type="button" class="blue" id="csv">↓ CSV pre Excel</button><button type="button" class="blue" id="backup">↓ Záloha JSON</button></div>
+  <button type="button" class="red gap" id="newMatch" style="width:100%">Nový zápas</button>
+ </div>
+</section>
+
+<div class="card">
+ <h2>Obnoviť zálohu</h2>
+ <input id="file" type="file" accept=".json,application/json" aria-label="Súbor zálohy JSON">
+ <button type="button" class="blue" id="restore" style="padding:7px 14px">Obnoviť JSON</button>
+ <p class="muted" id="restoreMsg">Údaje sa automaticky ukladajú v tomto telefóne. Po zápase si stiahni CSV aj JSON zálohu.</p>
+</div>
+</main>
+
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),KEY='volejbal-v1';
+let s=null,selected=null,subOut=null;
+
+const groups=[['serve_ok','serve_star','serve_err'],['receive_ok','receive_star','receive_err'],['set_ok','set_star','set_err'],['attack_ok','attack_star','attack_err'],['dig_ok','dig_star','dig_err'],['block_ok','block_star','block_err']];
+const labels={serve_ok:'✓ Podanie',serve_star:'★ Eso',serve_err:'✕ Podanie',
+ receive_ok:'✓ Príjem',receive_star:'★ Výborný príjem',receive_err:'✕ Príjem',
+ set_ok:'✓ Nahrávka',set_star:'★ Presná nahrávka',set_err:'✕ Nahrávka',
+ attack_ok:'✓ Útok',attack_star:'★ Bodový útok',attack_err:'✕ Útok',
+ dig_ok:'✓ Obrana',dig_star:'★ Výborná obrana',dig_err:'✕ Obrana',
+ block_ok:'✓ Blok',block_star:'★ Bodový blok',block_err:'✕ Blok'};
+const simple=['serve_ok','serve_err','receive_ok','receive_err','attack_ok','attack_err','dig_ok','dig_err','block_ok','block_err'];
+const advanced=groups.flat();
+const headers=['Hráč','Vým.','Podanie','Príjem','Nahrávka','Útok','Obrana','Blok','Priame body','Chyby'];
+
+const name=id=>s.players.find(p=>p.id===id)?.name||'Hráč '+id;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){$('notice').textContent='Ukladanie zlyhalo – exportuj zálohu!'}}
+
+/* ---------- setup ---------- */
+function fmt(){return Number($('format').value)}
+function hint(){$('setupHint').textContent='Zadaj mená (alebo nechaj Hráč 1, 2…) a zaškrtni presne '+fmt()+' hráčov, ktorí začínajú na ihrisku. Poradie zaškrtnutých = poradie rotácie (prvý podáva).'}
+function rows(){
+ const f=fmt();$('count').min=f;
+ const n=Math.min(12,Math.max(f,parseInt($('count').value,10)||f));$('count').value=n;
+ const old=[...$('inputs').children].map(r=>({name:r.querySelector('input[type=text]').value,on:r.querySelector('input[type=checkbox]').checked}));
+ $('inputs').replaceChildren();
+ for(let i=0;i<n;i++){
+  const r=document.createElement('div');r.className='row';
+  const num=document.createElement('span');num.textContent=i+1;
+  const t=document.createElement('input');t.type='text';t.maxLength=40;t.placeholder='Hráč '+(i+1);t.value=old[i]?.name||'';t.setAttribute('aria-label','Meno hráča '+(i+1));
+  const c=document.createElement('input');c.type='checkbox';c.checked=old[i]?old[i].on:i<f;c.setAttribute('aria-label','Na ihrisku – hráč '+(i+1));
+  r.append(num,t,c);$('inputs').append(r);
+ }
+ hint();
+}
+$('format').addEventListener('change',()=>{const f=fmt();if((parseInt($('count').value,10)||0)<f)$('count').value=f;
+ [...$('inputs').children].forEach((r,i)=>r.querySelector('input[type=checkbox]').checked=i<f);rows()});
+function start(){
+ const f=fmt(),rs=[...$('inputs').children];
+ const players=rs.map((r,i)=>({id:i+1,name:r.querySelector('input[type=text]').value.trim()||'Hráč '+(i+1)}));
+ const court=rs.map((r,i)=>r.querySelector('input[type=checkbox]').checked?i+1:0).filter(Boolean);
+ if(court.length!==f){$('setupMsg').textContent='Označ presne '+f+' hráčov na ihrisku (teraz: '+court.length+').';return}
+ $('setupMsg').textContent='';
+ s={version:1,app:'volejbal',teams:[$('team1').value.trim()||'Team 1',$('team2').value.trim()||'Team 2'],format:f,players,court,
+    mode:$('mode').value,set:1,serving:Number($('firstServe').value),events:[],finished:false};
+ selected=court[0];save();render();
+}
+
+/* ---------- core ---------- */
+function rally(){return s.events.filter(e=>e.type==='point'&&e.set===s.set).length+1}
+function add(type,extra={}){if(s.finished)return;s.events.push({type,set:s.set,rally:rally(),time:new Date().toISOString(),...extra});save();render()}
+function setScore(set){const p=s.events.filter(e=>e.type==='point'&&e.set===set);return[p.filter(e=>e.side===0).length,p.filter(e=>e.side===1).length]}
+function point(side){
+ const courtBefore=[...s.court],servingBefore=s.serving;
+ const server=s.serving===0?s.court[0]:null;
+ if(side===0&&s.serving===1)s.court.push(s.court.shift()); // získané podanie = rotácia
+ s.serving=side;
+ add('point',{side,court:courtBefore,courtBefore,servingBefore,server});
+ $('notice').textContent='Bod pre '+s.teams[side];
+}
+function undo(){
+ const e=s.events.pop();if(!e)return;
+ if(e.type==='point'||e.type==='server'){s.court=e.courtBefore;s.serving=e.servingBefore}
+ if(e.type==='sub')s.court=e.before;
+ if(e.type==='set'){s.set=e.previous;s.court=e.courtBefore;s.serving=e.servingBefore}
+ save();render();$('notice').textContent='Posledný záznam bol vrátený.';
+}
+
+/* ---------- render ---------- */
+function render(){
+ const on=!!s;$('setup').classList.toggle('hide',on);$('game').classList.toggle('hide',!on);if(!on)return;
+ if(!s.court.includes(selected))selected=s.court[0];
+ const [a,b]=setScore(s.set);
+ $('name1').textContent=s.teams[0];$('name2').textContent=s.teams[1];$('score1').textContent=a;$('score2').textContent=b;
+ $('status').textContent='Set '+s.set+' · Výmena '+rally()+' · '+(s.mode==='simple'?'Jednoduchý':'Pokročilý')+' režim'+(s.finished?' · zápas ukončený':'');
+ $('serverInfo').textContent='🏐 Podáva: '+(s.serving===0?s.teams[0]+' – '+name(s.court[0]):s.teams[1]);
+ $('court').replaceChildren();
+ s.court.forEach((id,i)=>{const btn=document.createElement('button');btn.type='button';
+  btn.className='blue'+(id===selected?' active':'');btn.textContent=(s.serving===0&&i===0?'🏐 ':'')+name(id);
+  btn.addEventListener('click',()=>{selected=id;render()});$('court').append(btn)});
+ $('actions').className='grid actions'+(s.mode==='advanced'?' three':'');$('actions').replaceChildren();
+ for(const k of s.mode==='advanced'?advanced:simple){const btn=document.createElement('button');btn.type='button';
+  btn.className=k.endsWith('_err')?'red':'green';btn.textContent=labels[k];btn.disabled=s.finished;
+  btn.addEventListener('click',()=>{const id=selected;add('action',{player:id,key:k});$('notice').textContent=name(id)+': '+labels[k]});
+  $('actions').append(btn)}
+ $('win').textContent='✓ Bod '+s.teams[0];$('lose').textContent='✕ Bod '+s.teams[1];
+ for(const id of ['win','lose','skip','subToggle','serverFix','nextSet','finish'])$(id).disabled=s.finished;
+ $('undo').disabled=s.finished||!s.events.length;
+ $('subPanel').classList.add('hide');$('serverPanel').classList.add('hide');
+ renderHistory();renderStats();
+}
+function drawSub(){
+ const out=$('subOut'),inn=$('subIn');out.replaceChildren();inn.replaceChildren();
+ for(const id of s.court){const b=document.createElement('button');b.type='button';b.className=id===subOut?'active':'blue';b.textContent=name(id);
+  b.addEventListener('click',()=>{subOut=id;drawSub()});out.append(b)}
+ const bench=s.players.filter(p=>!s.court.includes(p.id));
+ for(const p of bench){const b=document.createElement('button');b.type='button';b.className='blue';b.textContent=p.name;b.disabled=subOut===null;
+  b.addEventListener('click',()=>{const before=[...s.court],o=subOut;s.court[s.court.indexOf(o)]=p.id;selected=p.id;subOut=null;
+   add('sub',{before,out:o,in:p.id});$('notice').textContent=name(o)+' → '+p.name});inn.append(b)}
+ if(!bench.length)inn.textContent='Na lavičke nie je žiadny hráč.';
+}
+function drawServer(){
+ const root=$('serverButtons');root.replaceChildren();
+ const fix=(serving,id)=>{const courtBefore=[...s.court],servingBefore=s.serving;
+  if(serving===0){const i=s.court.indexOf(id);s.court=s.court.slice(i).concat(s.court.slice(0,i))}
+  s.serving=serving;add('server',{courtBefore,servingBefore});$('notice').textContent='Podávajúci upravený.'};
+ s.court.forEach(id=>{const b=document.createElement('button');b.type='button';b.className='blue';b.textContent=name(id);b.addEventListener('click',()=>fix(0,id));root.append(b)});
+ const o=document.createElement('button');o.type='button';o.className='orange';o.textContent=s.teams[1];o.addEventListener('click',()=>fix(1));root.append(o);
+}
+function renderHistory(){
+ const root=$('history');root.replaceChildren();
+ const pts=s.events.map((e,i)=>({e,i})).filter(x=>x.e.type==='point');
+ if(!pts.length){root.textContent='Zatiaľ bez ukončených výmen.';return}
+ for(const {e,i} of pts.slice(-30).reverse()){
+  const prior=pts.filter(x=>x.e.set===e.set&&x.i<=i);
+  const d=document.createElement('details'),sum=document.createElement('summary');
+  sum.textContent='Set '+e.set+' · #'+e.rally+' · '+(e.side===0?'✓ ':'✕ ')+s.teams[e.side]+' · '+prior.filter(x=>x.e.side===0).length+':'+prior.filter(x=>x.e.side===1).length;
+  d.append(sum);
+  const acts=s.events.filter(x=>x.type==='action'&&x.set===e.set&&x.rally===e.rally);
+  const p=document.createElement('p');p.className='muted';
+  p.textContent='Podával: '+(e.servingBefore===0?name(e.server):s.teams[1])+' · Na ihrisku: '+e.court.map(name).join(', ')+' · Akcie: '+(acts.length?acts.map(x=>name(x.player)+' '+labels[x.key]).join(' · '):'nezaznamenané');
+  d.append(p);
+  const b=document.createElement('button');b.type='button';b.className='blue';b.textContent='Zmeniť víťaza';b.disabled=s.finished;
+  b.addEventListener('click',()=>{if(!confirm('Zmeniť víťaza tejto výmeny? Potom skontroluj podávajúceho.'))return;s.events[i].side=1-e.side;save();render()});
+  d.append(b);root.append(d);
+ }
+ if(pts.length>30){const n=document.createElement('p');n.className='muted';n.textContent='Zobrazených posledných 30 výmen. Všetky sú v CSV exporte.';root.append(n)}
+}
+
+/* ---------- stats ---------- */
+function pct(a,b){return b?Math.round(a*100/b)+' %':'–'}
+function counts(filter){const c={};for(const e of s.events)if(e.type==='action'&&filter(e))c[e.key]=(c[e.key]||0)+1;return k=>c[k]||0}
+function row(label,played,n){
+ const cols=groups.map(g=>{const a=n(g[0]),b=n(g[1]),x=n(g[2]),t=a+b+x;
+  return t?pct(a+b,t)+' ('+(s.mode==='advanced'?[a,b,x]:[a+b,x]).join(' / ')+')':'–'});
+ return[label,played,...cols,n('serve_star')+n('attack_star')+n('block_star'),groups.reduce((sum,g)=>sum+n(g[2]),0)];
+}
+function inScope(e,scope){return scope==='all'||String(e.set)===scope}
+function statsRows(scope){
+ const pts=s.events.filter(e=>e.type==='point'&&inScope(e,scope));
+ const out=s.players.map(p=>row(p.name,pts.filter(e=>e.court.includes(p.id)).length,counts(e=>e.player===p.id&&inScope(e,scope))));
+ out.push(row('SPOLU '+s.teams[0],pts.length,counts(e=>inScope(e,scope))));
+ return out;
+}
+function renderStats(){
+ const sel=$('scope'),v=sel.value;sel.replaceChildren(new Option('Celý zápas','all'));
+ for(let i=1;i<=s.set;i++)sel.add(new Option('Set '+i,String(i)));
+ sel.value=[...sel.options].some(o=>o.value===v)?v:'all';
+ const sets=[];for(let i=1;i<=s.set;i++){const [a,b]=setScore(i);sets.push('Set '+i+': '+a+':'+b)}
+ $('sets').textContent=sets.join(' · ');
+ const t=document.createElement('table'),rs=statsRows(sel.value);
+ const hr=document.createElement('tr');headers.forEach(h=>{const th=document.createElement('th');th.textContent=h;hr.append(th)});t.append(hr);
+ rs.forEach((r,idx)=>{const tr=document.createElement('tr');if(idx===rs.length-1)tr.className='total';
+  r.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});t.append(tr)});
+ $('stats').replaceChildren(t);
+ $('legend').textContent=(s.mode==='advanced'
+  ?'Úspešnosť = (úspešné + výnimočné) / všetky pokusy. V zátvorke: (Úspešné / Výnimočné / Chyby). Priame body = esá + bodové útoky + bodové bloky.'
+  :'Úspešnosť = úspešné / všetky pokusy. V zátvorke: (Úspešné / Chyby). Priame body sa v jednoduchom režime nesledujú.')
+  +' Vým. = počet ukončených výmen, počas ktorých bol hráč na ihrisku.';
+}
+
+/* ---------- export ---------- */
+function dl(fn,text,mime){const u=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');a.href=u;a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
+function base(){const d=new Date(),day=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+ const clean=x=>String(x||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Team';
+ return day+' Volejbal '+clean(s.teams[0])+' vs '+clean(s.teams[1])}
+function csv(){
+ const r=[['Set','Výmena','Čas','Typ','Hráč','Akcia','Bod pre','Podával','Na ihrisku','Odchádza','Prichádza']];
+ for(const e of s.events)r.push([e.set,e.rally,e.time,e.type,e.player?name(e.player):'',e.key?labels[e.key]:'',
+  e.type==='point'?s.teams[e.side]:'',e.type==='point'?(e.servingBefore===0?name(e.server):s.teams[1]):'',
+  e.type==='point'?e.court.map(name).join(' | '):'',e.out?name(e.out):'',e.in?name(e.in):'']);
+ r.push([],['VÝSLEDKY SETOV']);for(let i=1;i<=s.set;i++)r.push(['Set '+i,setScore(i).join(':')]);
+ r.push([],['ŠTATISTIKY HRÁČOV – '+s.teams[0]],headers,...statsRows('all'));
+ const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ dl(base()+'.csv','\ufeff'+r.map(x=>x.map(esc).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
+function valid(x){return x&&x.version===1&&x.app==='volejbal'&&Array.isArray(x.teams)&&x.teams.length===2&&[3,4,6].includes(x.format)
+ &&Array.isArray(x.players)&&x.players.length>=x.format&&x.players.length<=12&&x.players.every(p=>Number.isInteger(p.id)&&typeof p.name==='string')
+ &&Array.isArray(x.court)&&x.court.length===x.format&&new Set(x.court).size===x.format&&x.court.every(id=>x.players.some(p=>p.id===id))
+ &&['simple','advanced'].includes(x.mode)&&Number.isInteger(x.set)&&x.set>=1&&[0,1].includes(x.serving)
+ &&Array.isArray(x.events)&&x.events.every(e=>e&&['action','point','sub','set','skip','server'].includes(e.type))}
+
+/* ---------- events ---------- */
+$('make').addEventListener('click',rows);$('count').addEventListener('change',rows);
+$('start').addEventListener('click',start);
+$('win').addEventListener('click',()=>point(0));$('lose').addEventListener('click',()=>point(1));
+$('undo').addEventListener('click',undo);
+$('skip').addEventListener('click',()=>{add('skip');$('notice').textContent='Akcie tejto výmeny nezaznamenané (nezapočítajú sa ako chyby).'});
+$('subToggle').addEventListener('click',()=>{const p=$('subPanel');const open=p.classList.contains('hide');$('serverPanel').classList.add('hide');p.classList.toggle('hide',!open);subOut=null;if(open)drawSub()});
+$('serverFix').addEventListener('click',()=>{const p=$('serverPanel');const open=p.classList.contains('hide');$('subPanel').classList.add('hide');p.classList.toggle('hide',!open);if(open)drawServer()});
+$('nextSet').addEventListener('click',()=>{if(!confirm('Začať set '+(s.set+1)+'? Potom skontroluj podávajúceho a zostavu.'))return;
+ const previous=s.set,courtBefore=[...s.court],servingBefore=s.serving;s.set++;add('set',{previous,courtBefore,servingBefore})});
+$('finish').addEventListener('click',()=>{if(confirm('Ukončiť zápas? Údaje zostanú dostupné na export.')){s.finished=true;save();render()}});
+$('scope').addEventListener('change',renderStats);
+$('csv').addEventListener('click',csv);
+$('backup').addEventListener('click',()=>dl(base()+'.json',JSON.stringify(s,null,2),'application/json'));
+$('newMatch').addEventListener('click',()=>{if(!confirm('Nový zápas vymaže aktuálny zápas z telefónu. Máš stiahnutú zálohu?'))return;
+ const old=s;s=null;localStorage.removeItem(KEY);
+ $('team1').value=old.teams[0];$('team2').value=old.teams[1];$('format').value=String(old.format);$('mode').value=old.mode;
+ $('count').value=old.players.length;$('inputs').replaceChildren();rows();
+ [...$('inputs').children].forEach((r,i)=>{r.querySelector('input[type=text]').value=old.players[i]?.name||'';r.querySelector('input[type=checkbox]').checked=old.court.includes(i+1)});
+ render()});
+$('restore').addEventListener('click',async()=>{try{const f=$('file').files[0];if(!f)throw Error('Najprv vyber JSON súbor.');
+ const x=JSON.parse(await f.text());if(!valid(x))throw Error('Súbor nie je platná záloha aplikácie VOLEJBAL.');
+ if(s&&!confirm('Prepísať aktuálny zápas zálohou?'))return;s=x;selected=s.court[0];save();render();$('restoreMsg').textContent='Záloha obnovená.'}
+ catch(e){$('restoreMsg').textContent='Obnova zlyhala: '+e.message}});
+
+rows();
+try{const x=JSON.parse(localStorage.getItem(KEY));if(valid(x)){s=x;selected=s.court[0]}}catch(e){}
+render();
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
